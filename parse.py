@@ -12,6 +12,7 @@ class MapParser:
         self.connections: list[Connection] = []
         self.start: Optional[str] = None
         self.end: Optional[str] = None
+        self._pending_connections: list[tuple[str, int]] = []
 
     def parse(self, filepath: str) -> None:
         """Read and parse the map file."""
@@ -29,7 +30,9 @@ class MapParser:
                 elif line.startswith(('hub:', 'start_hub:', 'end_hub:')):
                     self._parse_zone(line, line_num)
                 elif line.startswith('connection:'):
-                    self._parse_connection(line, line_num)
+                    # Connections are parsed after all zones are known, so
+                    # a missing start/end hub is reported first.
+                    self._pending_connections.append((line, line_num))
                 else:
                     raise ValueError(
                         f"Line {line_num}: Invalid syntax: {line}")
@@ -40,6 +43,8 @@ class MapParser:
             raise ValueError("Map has no start_hub")
         if self.end is None:
             raise ValueError("Map has no end_hub")
+        for line, line_num in self._pending_connections:
+            self._parse_connection(line, line_num)
 
     def _parse_nb_drones(self, line: str, line_num: int) -> None:
         """Parse the nb_drones line."""
